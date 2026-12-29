@@ -49,6 +49,22 @@ class LinkTest(unittest.TestCase):
     def test_inside_html_block(self):
         self.check("<div>\n[[About-Us]]\n</div>", f"<div>\n{LINK}\n</div>")
 
+    def test_headings(self):
+        for heading in ("our-team", "Our team", "Our Team?"):
+            self.check(f"[[About us#{heading}]]", '<a href="/about-us.html#our-team">About us</a>')
+        self.check("[[About us#our-team|the team]]", '<a href="/about-us.html#our-team">the team</a>')
+        self.check("[[About us#café]]", '<a href="/about-us.html#caf%C3%A9">About us</a>')
+
+    def test_heading_on_same_page(self):
+        self.check("[[#Our team]] [[#our-team|x]]", '<a href="#our-team">Our team</a> <a href="#our-team">x</a>')
+
+    def test_title_containing_hash(self):
+        page = make_page("c.md", "C#")
+        self.check("[[C#]] [[C##types]]", '<a href="/c.html">C#</a> <a href="/c.html#types">C#</a>', page)
+        text, output = convert("[[C#]] [[Nope#x]] [[#]]", make_page("c.md", "C"))
+        self.assertEqual(text, "[[C#]] [[Nope#x]] [[#]]")
+        self.assertEqual(output.count("WARNING"), 3)
+
     def test_not_links(self):
         for content in (
             "`[[About-Us]]`", "`` ` [[About-Us]] ``", "```\n[[About-Us]]\n```", "~~~ md\n\n[[About-Us]]\n~~~",
@@ -93,8 +109,8 @@ class MatchTest(unittest.TestCase):
     def test_exact_spelling_first(self):
         self.check("Page-Name", "/b/Page-Name.html", "page_name.md", "b/Page-Name.md")
 
-    def test_filename_before_title(self):
-        self.check("setup", "/z/setup.html", make_page("a.md", "setup"), "z/setup.md")
+    def test_title_before_filename(self):
+        self.check("set-up", "/z/a.html", make_page("z/a.md", "Set up"), "set-up.md")
 
     def test_same_folder_then_shallowest(self):
         paths = ("a/b/setup.md", "c/setup.md", "d/e/setup.md")

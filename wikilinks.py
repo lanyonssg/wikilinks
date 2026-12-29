@@ -1,4 +1,5 @@
-"""Lanyon plugin: turn [[Page-Name]] in Markdown into a link to that page.
+"""Lanyon plugin: turn [[Page-Name]] in Markdown into a link to that page, and
+[[Page-Name#heading]] into a link to a heading on it.
 
 Runs on `.md` files before they are converted, and looks the name up in
 the site's pages and posts. See README.md for how a page is chosen.
@@ -7,6 +8,7 @@ import re
 import unicodedata
 from html import escape
 from pathlib import PurePath, PurePosixPath
+from urllib.parse import quote
 
 # Pages that can be linked to. A theme's stylesheet can have front matter, and
 # so be in site.pages, but [[Style]] shouldn't link to it.
@@ -49,16 +51,35 @@ def link_pages(content, page, site):
         if match["name"] is None or any(start <= match.start() < end for start, end in code):
             return match[0]
         name = match["name"].strip()
-        target = _find(name, page, index)
+        target, heading = _find(name, page, index), ""
+        if target is None and "#" in name:  # looked up whole first, for titles like "C#"
+            page_name, _, heading = name.rpartition("#")
+            heading = _heading_id(heading)
+            if heading and not page_name.strip():
+                # A heading on this page.
+                return _link(f"#{quote(heading)}", match["text"], name.lstrip("#").strip())
+            target = _find(page_name.strip(), page, index) if heading else None
         if target is None:
             print(f"WARNING: wikilinks: {page.get('path')}: no page matches [[{name}]]")
             return match[0]
-        text = (match["text"] or "").strip() or _literal(str(target.get("title") or name))
-        # HTML rather than a Markdown link, so that it also works inside HTML
-        # blocks, where Markdown isn't converted.
-        return f'<a href="{_literal(str(target["url"]))}">{text}</a>'
+        url = str(target["url"]) + (f"#{quote(heading)}" if heading else "")
+        return _link(url, match["text"], str(target.get("title") or name))
 
     return _TOKEN.sub(replace, content)
+
+
+def _link(url, text, default_text):
+    # HTML rather than a Markdown link, so that it also works inside HTML
+    # blocks, where Markdown isn't converted.
+    return f'<a href="{_literal(url)}">{(text or "").strip() or _literal(default_text)}</a>'
+
+
+def _heading_id(text):
+    """The id of the heading with this text. An id is returned unchanged.
+
+    This has to be the same rule as the plugin that adds ids to headings.
+    """
+    return re.sub(r"\s+", "-", re.sub(r"[^\w\s-]", "", text.lower()).strip())
 
 
 def _literal(text):
@@ -114,20 +135,23 @@ _cache = (None, None)
 
 
 def _index(pages):
-    """One {name: [(is_title, page), ...]} dict per comparison."""
+    """(comparison, {name: [page, ...]}) pairs, in the order to search them.
+
+    There is one per comparison for titles, then one per comparison for filenames.
+    """
     global _cache
     if _cache[0] is not pages:  # otherwise this is another file in the same build
-        index = [{} for _ in _COMPARISONS]
+        titles, files = [[{} for _ in _COMPARISONS] for _ in range(2)]
         for page in pages:
             if not {PurePath(str(page[k])).suffix.lower() for k in ("path", "url")} & PAGE_TYPES:
                 continue
-            names = [(False, name) for name in _file_names(str(page["path"]))]
-            if page.get("title"):
-                names.append((True, str(page["title"]).strip()))
-            for compare, found in zip(_COMPARISONS, index):
-                for is_title, name in names:
-                    if key := compare(name):
-                        found.setdefault(key, []).append((is_title, page))
+            title = str(page.get("title") or "").strip()
+            for tables, names in ((titles, [title]), (files, list(_file_names(str(page["path"]))))):
+                for compare, found in zip(_COMPARISONS, tables):
+                    # A set, as several of a page's names can compare the same.
+                    for key in {compare(name) for name in names} - {""}:
+                        found.setdefault(key, []).append(page)
+        index = [*zip(_COMPARISONS, titles), *zip(_COMPARISONS, files)]
         _cache = (pages, index)
     return _cache[1]
 
@@ -149,12 +173,11 @@ def _file_names(path):
 def _find(name, page, index):
     folder = PurePosixPath(str(page.get("path", ""))).parent
 
-    def rank(candidate):
-        is_title, target = candidate
+    def rank(target):
         path = PurePosixPath(str(target["path"]))
-        return is_title, path.parent != folder, len(path.parts), str(path)
+        return path.parent != folder, len(path.parts), str(path)
 
-    for compare, found in zip(_COMPARISONS, index):
+    for compare, found in index:
         if matches := found.get(compare(name)):
-            return min(matches, key=rank)[1]
+            return min(matches, key=rank)
     return None
