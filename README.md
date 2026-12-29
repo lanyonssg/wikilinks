@@ -33,9 +33,10 @@ a backslash: `\[[About-Us]]`.
 
 ## How the page is chosen
 
-The name is compared with the filename and `title` of every page in
-`site.pages`. `docs/index.md` can also be called `docs`. A page needs front
-matter to be in `site.pages`, even if it is empty.
+The name is compared with the filename and `title` of every page, including
+posts and other collections in versions of Lanyon that have them.
+`docs/index.md` can also be called `docs`, and `2026-12-29-news.md` can be
+called `news`. A page needs front matter to be found, even if it is empty.
 
 If several pages match, the best one is chosen in this order:
 

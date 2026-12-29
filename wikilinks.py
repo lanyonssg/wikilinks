@@ -1,7 +1,7 @@
 """Lanyon plugin: turn [[Page-Name]] in Markdown into a link to that page.
 
 Runs on `.md` files before they are converted, and looks the name up in
-site.pages. See README.md for how a page is chosen.
+the site's pages and posts. See README.md for how a page is chosen.
 """
 import re
 import unicodedata
@@ -41,7 +41,8 @@ def register(lanyon):
 def link_pages(content, page, site):
     if "[[" not in content:
         return None
-    index = _index(site.get("pages") or [])
+    # all_pages also has posts and other collections, which site.pages leaves out.
+    index = _index(site.get("all_pages") or site.get("pages") or [])
     code = _indented_code(content)
 
     def replace(match):
@@ -120,7 +121,7 @@ def _index(pages):
         for page in pages:
             if not {PurePath(str(page[k])).suffix.lower() for k in ("path", "url")} & PAGE_TYPES:
                 continue
-            names = [(False, name) for name in _file_names(page["path"])]
+            names = [(False, name) for name in _file_names(str(page["path"]))]
             if page.get("title"):
                 names.append((True, str(page["title"]).strip()))
             for compare, found in zip(_COMPARISONS, index):
@@ -133,8 +134,10 @@ def _index(pages):
 
 def _file_names(path):
     """What a file can be called: for a/b.md, "b", "a/b", "/a/b", and the same with ".md"."""
-    path = PurePosixPath(path)
-    paths = [path, path.with_suffix("")]
+    path = PurePosixPath(path.lstrip("/"))
+    paths = [path, path.parent / path.stem]
+    if undated := re.sub(r"^\d{4}-\d{1,2}-\d{1,2}-", "", path.stem):
+        paths.append(path.parent / undated)  # 2026-12-29-news.md is also "news"
     if path.stem == "index" and len(path.parts) > 1:
         paths.append(path.parent)  # docs/index.md is also "docs"
     for p in paths:
@@ -148,7 +151,7 @@ def _find(name, page, index):
 
     def rank(candidate):
         is_title, target = candidate
-        path = PurePosixPath(target["path"])
+        path = PurePosixPath(str(target["path"]))
         return is_title, path.parent != folder, len(path.parts), str(path)
 
     for compare, found in zip(_COMPARISONS, index):

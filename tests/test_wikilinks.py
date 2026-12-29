@@ -114,6 +114,17 @@ class MatchTest(unittest.TestCase):
     def test_assets_are_not_pages(self):
         self.check("style", None, "assets/style.css")
 
+    def test_posts(self):
+        self.check("Big-News", "/news.html", make_page("_posts/2026-12-29-big-news.md", url="/news.html"))
+        post = make_page("_posts/a.md", "Post")
+        site = {"pages": [ABOUT], "all_pages": [ABOUT, post]}
+        self.assertIn("<a ", wikilinks.link_pages("[[Post]]", {}, site))
+
+    def test_path_overridden_by_front_matter(self):
+        for path in ("", None, 5, "/", "/x/y"):
+            with self.subTest(path):
+                self.check("About-Us", "/about-us.html", {"path": path, "url": "/z"}, ABOUT)
+
     def test_no_pages(self):
         self.assertEqual(wikilinks.link_pages("[[a]]", {}, {}), "[[a]]")
 
