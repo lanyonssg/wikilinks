@@ -31,7 +31,8 @@ Without its own text, a link shows the page's title, or the name as you wrote
 it if the page has no title.
 
 Headings of any level work, written as their id (`our-team`) or their text
-(`Our team`). The headings need ids for this, which
+(`Our team`). If two headings on a page have the same text, the second one's id
+ends in `-1`. The headings need ids for this, which
 [markdown-mistune](https://github.com/lanyonssg/markdown-mistune) adds. The
 build doesn't check that the heading exists.
 
@@ -58,6 +59,8 @@ If several pages match, the best one is chosen in this order:
 If nothing matches, the text is left as it is and the build prints a warning.
 
 ## Tests
+
+These need Lanyon installed (`pip install -e path/to/lanyon`).
 
 ```
 python3 -m unittest discover tests

@@ -55,6 +55,19 @@ class LinkTest(unittest.TestCase):
         self.check("[[About us#our-team|the team]]", '<a href="/about-us.html#our-team">the team</a>')
         self.check("[[About us#café]]", '<a href="/about-us.html#caf%C3%A9">About us</a>')
 
+    def test_heading_ids(self):
+        for heading, expected in {
+            "What's new?": "whats-new", "A - B": "a-b", "Version 1.2": "version-1-2", "snake_case": "snake-case",
+            "Q&A": "q-a", "???": "section", "setup-1": "setup-1",
+        }.items():
+            with self.subTest(heading):
+                self.check(f"[[#{heading}|x]]", f'<a href="#{expected}">x</a>')
+
+    def test_heading_id_written_by_hand(self):
+        page = {**ABOUT, "content": '<h2 class="x" id="My_Id">Hi</h2>'}
+        self.check("[[About us#My_Id]]", '<a href="/about-us.html#My&#95;Id">About us</a>', page)
+        self.check("[[About us#Other_Id]]", '<a href="/about-us.html#other-id">About us</a>', page)
+
     def test_heading_on_same_page(self):
         self.check("[[#Our team]] [[#our-team|x]]", '<a href="#our-team">Our team</a> <a href="#our-team">x</a>')
 

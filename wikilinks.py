@@ -10,6 +10,8 @@ from html import escape
 from pathlib import PurePath, PurePosixPath
 from urllib.parse import quote
 
+from lanyon.builtin.text_case import kebab_case
+
 # Pages that can be linked to. A theme's stylesheet can have front matter, and
 # so be in site.pages, but [[Style]] shouldn't link to it.
 PAGE_TYPES = {"", ".html", ".htm", ".xhtml", ".php", ".md", ".markdown"}
@@ -53,16 +55,14 @@ def link_pages(content, page, site):
         name = match["name"].strip()
         target, heading = _find(name, page, index), ""
         if target is None and "#" in name:  # looked up whole first, for titles like "C#"
-            page_name, _, heading = name.rpartition("#")
-            heading = _heading_id(heading)
-            if heading and not page_name.strip():
-                # A heading on this page.
-                return _link(f"#{quote(heading)}", match["text"], name.lstrip("#").strip())
-            target = _find(page_name.strip(), page, index) if heading else None
+            page_name, _, heading = (part.strip() for part in name.rpartition("#"))
+            if heading and not page_name:  # a heading on this page
+                return _link(f"#{_heading_id(heading, content)}", match["text"], heading)
+            target = _find(page_name, page, index) if heading else None
         if target is None:
             print(f"WARNING: wikilinks: {page.get('path')}: no page matches [[{name}]]")
             return match[0]
-        url = str(target["url"]) + (f"#{quote(heading)}" if heading else "")
+        url = str(target["url"]) + (f"#{_heading_id(heading, target.get('content'))}" if heading else "")
         return _link(url, match["text"], str(target.get("title") or name))
 
     return _TOKEN.sub(replace, content)
@@ -74,12 +74,14 @@ def _link(url, text, default_text):
     return f'<a href="{_literal(url)}">{(text or "").strip() or _literal(default_text)}</a>'
 
 
-def _heading_id(text):
-    """The id of the heading with this text. An id is returned unchanged.
+def _heading_id(heading, source):
+    """The id, for use in a URL, of a heading named by its text or id.
 
-    This has to be the same rule as the plugin that adds ids to headings.
+    Plugins that add ids to headings use kebab_case too. An id written by hand
+    in the page's source can be anything, so it is used as it is.
     """
-    return re.sub(r"\s+", "-", re.sub(r"[^\w\s-]", "", text.lower()).strip())
+    by_hand = re.search(rf"""<[^<>]*\sid\s*=\s*(["']?){re.escape(heading)}\1[\s/>]""", str(source or ""))
+    return quote(heading if by_hand else kebab_case(heading) or "section")
 
 
 def _literal(text):
