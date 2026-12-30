@@ -71,6 +71,13 @@ class LinkTest(unittest.TestCase):
     def test_heading_on_same_page(self):
         self.check("[[#Our team]] [[#our-team|x]]", '<a href="#our-team">Our team</a> <a href="#our-team">x</a>')
 
+    def test_baseurl(self):
+        for baseurl, url in {"/wiki": "/wiki/about-us.html#a", "wiki/": "/wiki/about-us.html#a", "a/b": "/a/b/about-us.html#a",
+                             "/": "/about-us.html#a", None: "/about-us.html#a"}.items():
+            with self.subTest(baseurl):
+                result = wikilinks.link_pages("[[About us#a]] [[#a]]", {"path": "x.md"}, {"pages": [ABOUT], "baseurl": baseurl})
+                self.assertEqual(result, f'<a href="{url}">About us</a> <a href="#a">a</a>')
+
     def test_title_containing_hash(self):
         page = make_page("c.md", "C#")
         self.check("[[C#]] [[C##types]]", '<a href="/c.html">C#</a> <a href="/c.html#types">C#</a>', page)
