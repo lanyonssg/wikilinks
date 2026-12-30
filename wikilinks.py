@@ -62,10 +62,16 @@ def link_pages(content, page, site):
         if target is None:
             print(f"WARNING: wikilinks: {page.get('path')}: no page matches [[{name}]]")
             return match[0]
-        url = str(target["url"]) + (f"#{_heading_id(heading, target.get('content'))}" if heading else "")
+        url = _with_baseurl(str(target["url"]), site) + (f"#{_heading_id(heading, target.get('content'))}" if heading else "")
         return _link(url, match["text"], str(target.get("title") or name))
 
     return _TOKEN.sub(replace, content)
+
+
+def _with_baseurl(url, site):
+    """The url of a page on a site that is served from a subfolder, such as /wiki."""
+    folder = str(site.get("baseurl") or "").strip("/")
+    return f"/{folder}{url}" if folder and url.startswith("/") else url
 
 
 def _link(url, text, default_text):

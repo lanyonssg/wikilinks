@@ -27,6 +27,9 @@ The order doesn't matter. Links are added before the Markdown is converted.
 | `[[docs/Setup]]` | `setup.md` in a `docs` folder |
 | `[[/Setup]]` | `setup.md` at the top of the site |
 
+If the site is in a subfolder of its domain, set `baseurl` in `_config.yml`, and
+the links include it.
+
 Without its own text, a link shows the page's title, or the name as you wrote
 it if the page has no title.
 
@@ -42,10 +45,10 @@ a backslash: `\[[About-Us]]`.
 ## How the page is chosen
 
 The name is compared with the `title` and filename of every page, including
-posts and other collections in versions of Lanyon that have them.
+posts and other collections.
 `docs/index.md` can also be called `docs`, and `2026-12-29-news.md` can be
-called `news`. A file that isn't Markdown needs front matter to be found, even if
-it is empty.
+called `news`. A file without front matter isn't a page to Lanyon, so it isn't
+found, unless the Markdown plugin is set to render those too.
 
 If several pages match, the best one is chosen in this order:
 
